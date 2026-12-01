@@ -8,7 +8,7 @@ import logging
 
 import pytest
 
-from camera_daemon import CameraService, STATE_IDLE, STATE_NOCAMERA
+from libby_camerad import CameraService, STATE_IDLE, STATE_NOCAMERA
 
 GENERIC_KEYWORDS = {
     "state", "isconnected", "isopen", "ispowered", "initialize",

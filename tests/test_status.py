@@ -6,7 +6,7 @@
 
 import pytest
 
-from camera_daemon.archon.status import StatusReader, frame_reader_for, reader_for
+from libby_camerad.archon.status import StatusReader, frame_reader_for, reader_for
 
 STATUS_REPLY = "VALID=1 MOD4/LVHC_V1=4.998 MOD4/LVHC_I1=-15.588"
 

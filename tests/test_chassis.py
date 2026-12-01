@@ -8,7 +8,7 @@ import pytest
 
 from fakes import FakeRegistry
 
-from camera_daemon.archon.chassis import RAILS, ChassisService
+from libby_camerad.archon.chassis import RAILS, ChassisService
 
 # Values as the LRIS2 Red Archon reported them
 STATUS_REPLY = ("VALID=1 COUNT=4285568 LOG=0 POWER=2 POWERGOOD=1 OVERHEAT=0 "

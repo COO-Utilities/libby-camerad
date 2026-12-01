@@ -1,4 +1,4 @@
-# camera-daemon
+# libby-camerad
 
 The camera keywords every [camerad](https://github.com/CaltechOpticalObservatories/camera-interface)
 camera has, as a service object any [libby](https://github.com/CaltechOpticalObservatories/libby)
@@ -15,10 +15,14 @@ Each project has its own libby base that fixes the transport and broker, such
 as `HispecDaemon` or `Lris2Daemon`, so a shared daemon class would have to pick
 one. `CameraService` has no transport opinion and is composed instead.
 
+A sequencer in another process drives the camera through the daemon's
+keywords. Code that should own the camera in its own process uses
+[pycamerad](https://github.com/COO-Utilities/pycamerad) directly.
+
 ## Use
 
 ```python
-from camera_daemon import CameraService
+from libby_camerad import CameraService
 
 class CameraDaemon(MyProjectDaemon):
     """Daemon for one camerad camera."""
@@ -105,11 +109,11 @@ already configured.
 
 ## Archon services
 
-`camera_daemon.archon` holds the services that speak Archon commands, each
+`libby_camerad.archon` holds the services that speak Archon commands, each
 composed the same way as `CameraService`:
 
 ```python
-from camera_daemon.archon import BiasService, ChassisService, FrameService, HeaterService
+from libby_camerad.archon import BiasService, ChassisService, FrameService, HeaterService
 ```
 
 ### Bias and heaterX
