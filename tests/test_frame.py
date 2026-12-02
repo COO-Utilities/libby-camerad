@@ -6,7 +6,7 @@
 
 from fakes import FakeRegistry
 
-from camera_daemon.archon.frame import BUFFERS, FrameService
+from libby_camerad.archon.frame import BUFFERS, FrameService
 
 FRAME_REPLY = ("TIMER=000000A1B2C3D4E5 RBUF=0 WBUF=2 "
                "BUF1SAMPLE=0 BUF1COMPLETE=1 BUF1FRAME=41 BUF1WIDTH=4096 BUF1HEIGHT=4112 "

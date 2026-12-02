@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "camera-daemon"
+name = "libby-camerad"
 version = "0.1.0"
 description = "Generic libby camera daemon service for camerad cameras"
 readme = "README.md"
@@ -19,11 +19,11 @@ authors = [
 ]
 
 [project.urls]
-Repository = "https://github.com/COO-Utilities/camera-daemon"
-"Bug Tracker" = "https://github.com/COO-Utilities/camera-daemon/issues"
+Repository = "https://github.com/COO-Utilities/libby-camerad"
+"Bug Tracker" = "https://github.com/COO-Utilities/libby-camerad/issues"
 
 [project.optional-dependencies]
 dev = ["pylint", "pytest"]
 
 [tool.setuptools]
-packages = ["camera_daemon", "camera_daemon.archon"]
+packages = ["libby_camerad", "libby_camerad.archon"]
