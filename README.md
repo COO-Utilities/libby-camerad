@@ -1,5 +1,7 @@
 # libby-camerad
 
+[![TeamCity](https://img.shields.io/github/checks-status/COO-Utilities/libby-camerad/main?label=TeamCity)](http://plum.caltech.edu:8112/buildConfiguration/CooUtilities_libby_camerad) [![version](https://img.shields.io/github/v/tag/COO-Utilities/libby-camerad?sort=semver&label=version)](https://github.com/COO-Utilities/libby-camerad/tags) ![python](https://img.shields.io/badge/python-%E2%89%A53.10-blue) <!-- teamcity-status -->
+
 The camera keywords every [camerad](https://github.com/CaltechOpticalObservatories/camera-interface)
 camera has, as a service object any [libby](https://github.com/CaltechOpticalObservatories/libby)
 daemon can compose.
