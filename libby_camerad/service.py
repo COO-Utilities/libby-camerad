@@ -4,10 +4,11 @@ Composed into a project's own libby daemon, which supplies the transport and
 loads the instrument object. Anything instrument-specific lives in that object.
 """
 
+import logging
 import threading
 import time
-from dataclasses import dataclass
-from typing import Any, List, Optional
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional
 
 from pycamerad import Camerad, ModuleNotAvailable
 
@@ -24,6 +25,21 @@ STATE_EXPOSING = "exposing"
 STATE_ABORTING = "aborting"
 STATE_ERROR = "error"
 
+# pycamerad logs camerad's warnings here
+PYCAMERAD_LOGGER = "pycamerad"
+
+
+class _ToHostLogger(logging.Handler):
+    """Pass pycamerad's records to the host daemon's logger, at its level."""
+
+    def __init__(self, host: Any) -> None:
+        super().__init__()
+        self.host = host
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if self.host.logger.isEnabledFor(record.levelno):
+            self.host.logger.handle(record)
+
 
 @dataclass
 class _Run:
@@ -33,6 +49,8 @@ class _Run:
     worker: Optional[threading.Thread] = None
     lastframe: str = ""
     aborting: bool = False
+    # Last error each frame output reported, so a standing one is logged once
+    output_errors: Dict[str, str] = field(default_factory=dict)
 
 
 class CameraService:
@@ -117,6 +135,7 @@ class CameraService:
         """Build the camera from config, logging failure rather than raising."""
         self.config_file = self.host.get_config("camera.config_file")
         self.nframes = int(self.host.get_config("camera.nframes", 1))
+        self._route_pycamerad_logs()
 
         if not self.config_file:
             self.host.logger.error("camera.config_file is not set")
@@ -129,6 +148,17 @@ class CameraService:
             self.host.logger.info("Camera built from %s", self.config_file)
         except (ModuleNotAvailable, RuntimeError, OSError) as exc:
             self.host.logger.error("Camera unavailable: %s", exc)
+
+    def _route_pycamerad_logs(self) -> None:
+        """Send camerad's warnings through the host logger, replacing any earlier route."""
+        pycamerad_logger = logging.getLogger(PYCAMERAD_LOGGER)
+        for handler in [h for h in pycamerad_logger.handlers if isinstance(h, _ToHostLogger)]:
+            pycamerad_logger.removeHandler(handler)
+        pycamerad_logger.addHandler(_ToHostLogger(self.host))
+        # Let the host logger's level decide, not root's
+        pycamerad_logger.setLevel(logging.DEBUG)
+        # The host logger already propagates, so the record must not reach root twice
+        pycamerad_logger.propagate = False
 
     def on_stop(self) -> None:
         """Abort anything running, then drop the connection."""
@@ -237,7 +267,8 @@ class CameraService:
     def _run_exposure(self, count: int) -> None:
         try:
             self.camera.expose(count)
-        except RuntimeError as exc:
+        # Anything escaping here would end the worker with state stuck at exposing
+        except Exception as exc:  # pylint: disable=broad-exception-caught
             # An aborted run fails too, but on request, so it is not an error
             if self._run.aborting:
                 self.host.logger.info("Exposure aborted")
@@ -247,6 +278,7 @@ class CameraService:
             self._run.state = STATE_ERROR
             return
         self._run.lastframe = self._await_written(self._run.lastframe)
+        self._log_output_errors()
         self._run.state = STATE_IDLE
 
     def _await_written(self, previous: str) -> str:
@@ -258,6 +290,13 @@ class CameraService:
                 return current
             time.sleep(LASTFRAME_POLL_S)
         return previous
+
+    def _log_output_errors(self) -> None:
+        """Log each frame output's new failure, which reached no command."""
+        for output in self.camera.output_status():
+            if output.last_error and output.last_error != self._run.output_errors.get(output.name):
+                self.host.logger.error("%s output: %s", output.name, output.last_error)
+            self._run.output_errors[output.name] = output.last_error
 
     def _written_path(self) -> str:
         written: List[str] = [output.last_written

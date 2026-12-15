@@ -109,6 +109,14 @@ configuration camerad parsed. `readacf` parses the ACF into the host without
 writing the controller, for recovering after a restart when the controller is
 already configured.
 
+camerad's reasons reach libby through the host logger. A failed exposure logs
+pycamerad's `CameradError`, which carries what camerad logged, and sets `state`
+to `error`. After each exposure a frame output's new `last_error`, such as a
+FITS write that failed after `expose` returned, is logged once. On a libby
+daemon both land in `lasterror`. camerad's warnings, logged by pycamerad on the
+`pycamerad` logger, are passed to the host logger and show when its level is
+`WARNING` or lower.
+
 ## Archon services
 
 `libby_camerad.archon` holds the services that speak Archon commands, each
