@@ -5,10 +5,12 @@
 # pylint: disable=missing-function-docstring,too-few-public-methods
 
 import logging
+from types import SimpleNamespace
 
 import pytest
 
-from libby_camerad import CameraService, STATE_IDLE, STATE_NOCAMERA
+from libby_camerad import CameraService, STATE_ERROR, STATE_IDLE, STATE_NOCAMERA
+from libby_camerad import service as service_module
 
 GENERIC_KEYWORDS = {
     "state", "isconnected", "isopen", "ispowered", "initialize",
@@ -62,6 +64,17 @@ class FakeCamera:
     def close(self):
         """Record that the connection was released."""
         self.closed = True
+
+    def expose(self, count):
+        """Record an exposure, or fail with the configured error."""
+        self.calls.append(f"expose {count}")
+        if getattr(self, "expose_error", None):
+            raise self.expose_error
+
+    def output_status(self):
+        """Report one FITS output, with the configured last error."""
+        return [SimpleNamespace(name="fits", last_written="",
+                                last_error=getattr(self, "output_error", ""))]
 
 
 class FakeInstrument:
@@ -177,3 +190,62 @@ def test_readacf_writes_nothing_to_the_controller():
     host, _ = _service_with_camera()
     host.keyword_registry.registered["readacf"]["action"]()
     assert host.camera.calls == ["read_acf"]
+
+
+def _expose(service):
+    service._expose()  # pylint: disable=protected-access
+    service._run.worker.join()  # pylint: disable=protected-access
+
+
+@pytest.fixture(name="no_write_wait")
+def fixture_no_write_wait(monkeypatch):
+    monkeypatch.setattr(service_module, "LASTFRAME_WAIT_S", 0.0)
+
+
+@pytest.mark.usefixtures("no_write_wait")
+@pytest.mark.parametrize("error", [RuntimeError('load failed: opening "x.acf"'),
+                                   ValueError("unexpected reply")])
+def test_a_failed_exposure_logs_why_and_sets_error(error, caplog):
+    host, service = _service_with_camera()
+    host.camera.expose_error = error
+    with caplog.at_level(logging.ERROR, logger="fakehost"):
+        _expose(service)
+    assert host.keyword_registry.registered["state"]["getter"]() == STATE_ERROR
+    assert str(error) in caplog.text
+
+
+@pytest.mark.usefixtures("no_write_wait")
+def test_an_output_error_is_logged_once(caplog):
+    host, service = _service_with_camera()
+    host.camera.output_error = "FITS exception writing /data/a.fits"
+    with caplog.at_level(logging.ERROR, logger="fakehost"):
+        _expose(service)
+        _expose(service)
+    assert caplog.text.count("fits output: FITS exception writing /data/a.fits") == 1
+    assert host.keyword_registry.registered["state"]["getter"]() == STATE_IDLE
+
+
+class Recorder(logging.Handler):
+    """Collect the messages a logger handles."""
+
+    def __init__(self):
+        super().__init__()
+        self.messages = []
+
+    def emit(self, record):
+        self.messages.append(record.getMessage())
+
+
+def test_camerad_warnings_follow_the_host_loggers_level():
+    host, _ = _service_with_camera()
+    host.logger = logging.getLogger("fakehost.warnings")
+    recorder = Recorder()
+    host.logger.addHandler(recorder)
+    pycamerad_logger = logging.getLogger(service_module.PYCAMERAD_LOGGER)
+
+    host.logger.setLevel(logging.WARNING)
+    pycamerad_logger.warning("Camera::read_raw: no raw data in this buffer")
+    host.logger.setLevel(logging.ERROR)
+    pycamerad_logger.warning("Camera::read_raw: no raw data in this buffer")
+
+    assert recorder.messages == ["Camera::read_raw: no raw data in this buffer"]
